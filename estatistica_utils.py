@@ -93,6 +93,59 @@ def exibir_raio_x(df: pd.DataFrame, coluna: str = "Global_Sales") -> tuple[float
     top5["Year"] = top5["Year"].astype(int)
     display(top5.set_index("Rank"))
 
+    # Gráfico da cauda longa à direita: zoom na distribuição principal + boxplot completo com outliers
+    mediana = float(serie.median())
+    limite_zoom = 5.0
+    serie_zoom = serie[serie <= limite_zoom]
+    pct_zoom = (len(serie_zoom) / n_pop) * 100.0
+
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(10.8, 4.0), gridspec_kw={"width_ratios": [1.35, 1.0]}
+    )
+
+    # Painel 1: Histograma com zoom (0 a 5 mi) destacando Mediana vs. Média
+    ax1.hist(serie_zoom, bins=40, color="#2563eb", alpha=0.80, edgecolor="white", linewidth=0.5)
+    ax1.axvline(mediana, color="#d97706", ls="--", lw=2.2, label=f"Mediana = {fmt_br(mediana, 2)} mi")
+    ax1.axvline(mu_pop, color="#16a34a", ls="--", lw=2.2, label=f"Média μ = {fmt_br(mu_pop)} mi")
+    ax1.set_title(f"Distribuição Principal (0 a {int(limite_zoom)} mi — {fmt_br(pct_zoom, 1)}% dos jogos)")
+    ax1.set_xlabel("Vendas Globais (milhões de cópias)")
+    ax1.set_ylabel("Quantidade de jogos")
+    ax1.legend(loc="upper right")
+    ax1.grid(axis="y", alpha=0.2)
+
+    # Painel 2: Escala completa com boxplot destacando os outliers da cauda longa
+    ax2.boxplot(
+        serie,
+        vert=False,
+        widths=0.45,
+        patch_artist=True,
+        boxprops={"facecolor": "#93c5fd", "color": "#1e3a8a", "lw": 1.4},
+        medianprops={"color": "#d97706", "lw": 2.0},
+        whiskerprops={"color": "#1e3a8a", "lw": 1.2},
+        capprops={"color": "#1e3a8a", "lw": 1.2},
+        flierprops={"marker": "o", "markersize": 4.2, "markerfacecolor": "#dc2626", "markeredgecolor": "none", "alpha": 0.55},
+    )
+    max_val = float(serie.max())
+    nome_max = str(df.loc[df[coluna].idxmax(), "Name"])
+    ax2.annotate(
+        f"{nome_max}\n({fmt_br(max_val, 2)} mi)",
+        xy=(max_val, 1.0),
+        xytext=(max_val - 24, 1.28),
+        arrowprops={"arrowstyle": "->", "color": "#991b1b", "lw": 1.5},
+        fontsize=9.5,
+        fontweight="bold",
+        color="#991b1b",
+        bbox={"boxstyle": "round,pad=0.25", "fc": "#fef2f2", "ec": "#fecaca"},
+    )
+    ax2.set_title("Escala Completa — Cauda Longa (Outliers)")
+    ax2.set_xlabel("Vendas Globais (milhões de cópias)")
+    ax2.set_yticks([])
+    ax2.set_xlim(-2, max_val * 1.08)
+    ax2.grid(axis="x", alpha=0.2)
+
+    plt.tight_layout(w_pad=2.2)
+    plt.show()
+
     return mu_pop, sigma_pop
 
 
@@ -208,6 +261,54 @@ def calcular_intervalo_confianca(
 {check_txt}
 """
     display(Markdown(md_ic))
+
+    # Gráfico horizontal do Intervalo de Confiança vs. Média Real (μ)
+    fig, ax = plt.subplots(figsize=(9.5, 2.7))
+    ax.errorbar(
+        x_barra,
+        0,
+        xerr=eps,
+        fmt="o",
+        color="#2563eb",
+        ecolor="#2563eb",
+        elinewidth=3.2,
+        capsize=10,
+        capthick=2.5,
+        markersize=9,
+        zorder=4,
+        label=f"IC {fmt_br(confianca*100, 0)}% = [{fmt_br(ic_inf)}; {fmt_br(ic_sup)}] {unidade}",
+    )
+    ax.text(ic_inf, -0.34, f"LI = {fmt_br(ic_inf)}", ha="center", va="top", fontsize=9.5, color="#1e3a8a", fontweight="bold")
+    ax.text(ic_sup, -0.34, f"LS = {fmt_br(ic_sup)}", ha="center", va="top", fontsize=9.5, color="#1e3a8a", fontweight="bold")
+    ax.text(
+        x_barra,
+        0.24,
+        f"x̄ = {fmt_br(x_barra)}",
+        ha="center",
+        va="bottom",
+        fontsize=10,
+        color="#1d4ed8",
+        fontweight="bold",
+        bbox={"fc": "white", "ec": "none", "alpha": 0.88, "pad": 1.5},
+        zorder=5,
+    )
+
+    vals_x = [ic_inf, ic_sup]
+    if mu_real is not None:
+        vals_x.append(mu_real)
+        cor_mu = "#16a34a" if (ic_inf <= mu_real <= ic_sup) else "#dc2626"
+        ax.axvline(mu_real, color=cor_mu, ls="--", lw=2.3, zorder=3, label=f"Média Real μ = {fmt_br(mu_real)} {unidade}")
+
+    margem = max(eps * 0.45, 0.08)
+    ax.set_xlim(min(vals_x) - margem, max(vals_x) + margem)
+    ax.set_ylim(-0.65, 0.72)
+    ax.set_yticks([])
+    ax.set_xlabel(f"Vendas Globais ({unidade} de cópias)")
+    ax.set_title(f"Intervalo de Confiança ({fmt_br(confianca*100, 0)}%, n = {n}) — Margem de Erro ε = ±{fmt_br(eps)} {unidade}")
+    ax.legend(loc="upper right", frameon=True)
+    ax.grid(axis="x", alpha=0.25)
+    plt.tight_layout()
+    plt.show()
 
 
 def calcular_tamanho_amostra(
